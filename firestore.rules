@@ -1,0 +1,30 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function eu() { return get(/databases/$(db)/documents/users/$(request.auth.uid)).data; }
+    function ativo() { return request.auth != null && eu().ativo == true; }
+    function admin() { return ativo() && eu().papel == 'admin'; }
+
+    match /users/{id} {
+      allow read: if request.auth != null && (request.auth.uid == id || admin());
+      allow write: if admin();
+    }
+    match /config/{id} {
+      allow read: if ativo();
+      allow write: if admin();
+    }
+    match /disp/{id} {
+      allow read: if ativo();
+      allow delete: if admin();
+      allow create, update: if ativo()
+        && id == request.resource.data.tri + '_' + request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.nome == eu().nome
+        && request.resource.data.classeId == eu().classeId;
+    }
+    match /escalas/{id} {
+      allow read: if admin() || (ativo() && resource.data.aprovada == true);
+      allow write: if admin();
+    }
+  }
+}
