@@ -3,9 +3,11 @@ import {getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOu
 import {getFirestore,doc,getDoc,setDoc,deleteDoc,getDocs,collection,query,where} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {firebaseConfig} from "./config.js";
 
-const $=s=>document.querySelector(s), app=$('#app');
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const aviso=t=>{const m=$('#msg');m.textContent=t;m.hidden=false;clearTimeout(aviso.t);aviso.t=setTimeout(()=>m.hidden=true,4000)};
+import {$,esc,ico,aviso,confirma} from "./ui.js";
+import {extra} from "./extras.js";
+const app=$('#app');
+const isAdm=()=>['admin','dono'].includes(eu.papel), dono=()=>eu.papel==='dono';
+const voltar=`<div class="row"><button data-a="aba" data-v="home">${ico('home')}Início</button></div>`;
 if(firebaseConfig.apiKey==='COLE_AQUI'){app.textContent='Falta configurar o Firebase no arquivo config.js (veja o README).';throw 0}
 
 const fb=initializeApp(firebaseConfig), auth=getAuth(fb), db=getFirestore(fb);
@@ -38,7 +40,7 @@ onAuthStateChanged(auth,async u=>{
   try{
     eu=await get('users',u.uid);
     if(!eu?.ativo) throw 0;
-    eu.uid=u.uid; aba='disp'; await carregar();
+    eu.uid=u.uid; aba='home'; await carregar();
   }catch{ aviso('Acesso não liberado ou sem internet. Fale com o administrador.'); signOut(auth) }
 });
 $('#sair').onclick=()=>signOut(auth);
@@ -50,7 +52,7 @@ function login(){
 }
 
 async function carregar(){
-  const adm=eu.papel==='admin';
+  const adm=isAdm();
   classes=(await get('config','classes'))?.lista||[];
   disps=await all(query(collection(db,'disp'),where('tri','==',tri)));
   try{escala=await get('escalas',tri)}catch{escala=null} // professor não lê rascunho
@@ -67,16 +69,21 @@ function seletor(){
 }
 
 function tela(){
-  if(eu.papel!=='admin') return professor();
-  const nav=[['disp','Calendário'],['escala','Escala'],['users','Cadastros']]
-    .map(([k,n])=>`<button data-a="aba" data-v="${k}" class="${aba===k?'on':''}">${n}</button>`).join('');
-  app.innerHTML=`<div class="row">${nav}</div>`+(aba==='users'?cadastros():seletor()+(aba==='disp'?calendario():grade()));
+  app.onclickExtra=app.onchangeExtra=null;
+  if(aba==='home'){
+    const itens=isAdm()?[['disp','calendar_month','Calendário'],['escala','grid_view','Escala'],['users','group','Cadastros'],['cont','menu_book','Conteúdos'],['per','date_range','Períodos'],['prod','inventory_2','Produtos'],['ped','receipt_long','Pedidos']]:[['disp','event_available','Meus domingos'],['cont','menu_book','Conteúdos']];
+    app.innerHTML=`<h2>Olá, ${esc(eu.nome)}</h2><div class="menu">${itens.map(([k,i,n])=>`<button data-a="aba" data-v="${k}">${ico(i)}${n}</button>`).join('')}<a class="btn" href="loja.html">${ico('storefront')}Loja</a></div>`;
+    return;
+  }
+  if(['cont','per','prod','ped'].includes(aba)) return extra({db,app,adm:isAdm(),volta:voltar},aba).catch(e=>{console.error(e);app.innerHTML=voltar+'<p>Não foi possível abrir. Confira se as novas regras foram publicadas.</p>'});
+  if(!isAdm()) return professor();
+  app.innerHTML=voltar+(aba==='users'?cadastros():seletor()+(aba==='disp'?calendario():grade()));
 }
 
 function professor(){
-  if(!eu.classeId){app.textContent='Peça ao administrador para definir sua classe.';return}
+  if(!eu.classeId){app.innerHTML=voltar+'<p>Peça ao administrador para definir sua classe.</p>';return}
   const nome=classes.find(c=>c.id===eu.classeId)?.nome;
-  app.innerHTML=`<h2>Olá, ${esc(eu.nome)}</h2><p>Classe: <b>${esc(nome)}</b>. Toque nos domingos em que você pode e depois em <b>Concluído</b>. Em amarelo: outro professor da classe já marcou (você também pode marcar).</p>
+  app.innerHTML=voltar+`<p>Classe: <b>${esc(nome)}</b>. Toque nos domingos em que você pode e depois em <b>Concluído</b>. Em amarelo: outro professor da classe já marcou (você também pode marcar).</p>
   ${seletor()}<div class="datas">${domingos(tri).map(d=>{
     const o=disps.filter(x=>x.uid!==eu.uid&&x.classeId===eu.classeId&&x.datas.includes(d));
     const m=minhas.has(d);
@@ -115,10 +122,11 @@ function cadastros(){
   return `<div class="card"><h2>Classes</h2>${classes.map(c=>`<div class="row"><span>${esc(c.nome)}</span><button class="x" data-a="delclasse" data-v="${c.id}">Apagar</button></div>`).join('')}
   <div class="row"><input id="nc" placeholder="Nome da classe"><button data-a="classe">Adicionar classe</button></div></div>
   <div class="card col"><h2>Cadastrar pessoa</h2><input id="n" placeholder="Nome"><input id="nl" placeholder="Usuário (ex: maria)" autocapitalize="none"><input id="ns" inputmode="numeric" placeholder="Senha com 6 números">
-  <select id="ncl">${classes.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</select><button class="p" data-a="novo">Cadastrar</button></div>
-  ${users.map(u=>`<div class="card"><b>${esc(u.nome)}</b> (${esc(u.login)})${u.papel==='admin'?' – administrador':''}
-  <label>Classe<select data-user="${u.id}"><option value="">— sem classe —</option>${classes.map(c=>`<option value="${c.id}" ${u.classeId===c.id?'selected':''}>${esc(c.nome)}</option>`).join('')}</select></label>
-  <div class="row"><button data-a="editar" data-v="${u.id}">Editar nome</button>${u.id===eu.uid?'':`<button class="x" data-a="deluser" data-v="${u.id}">Apagar</button>`}</div></div>`).join('')}`;
+  <select id="ncl">${classes.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</select>${dono()?'<select id="np"><option value="prof">Professor</option><option value="admin">Administrador</option></select>':''}<button class="p" data-a="novo">Cadastrar</button></div>
+  ${users.map(u=>{const pode=dono()||u.papel==='prof', eumesmo=u.id===eu.uid;return `<div class="card"><b>${esc(u.nome)}</b> (${esc(u.login)})<small>${{dono:'Proprietário',admin:'Administrador'}[u.papel]||'Professor'}</small>
+  ${pode?`<label>Classe<select data-user="${u.id}"><option value="">— sem classe —</option>${classes.map(c=>`<option value="${c.id}" ${u.classeId===c.id?'selected':''}>${esc(c.nome)}</option>`).join('')}</select></label>
+  ${dono()&&!eumesmo?`<label>Perfil<select data-papel="${u.id}">${[['prof','Professor'],['admin','Administrador'],['dono','Proprietário']].map(([k,n])=>`<option value="${k}" ${u.papel===k?'selected':''}>${n}</option>`).join('')}</select></label>`:''}
+  <div class="row"><button data-a="editar" data-v="${u.id}">Editar nome</button>${eumesmo?'':`<button class="x" data-a="deluser" data-v="${u.id}">Apagar</button>`}</div>`:''}</div>`}).join('')}`;
 }
 
 const salvar=()=>setDoc(doc(db,'escalas',tri),escala);
@@ -177,25 +185,25 @@ const acoes={
     const n={};
     for(const [k,v] of Object.entries(escala.slots)){const m=v.uid+k.slice(0,7);n[m]=(n[m]||[]).concat(v.nome)}
     const rep=Object.values(n).filter(a=>a.length>1).map(a=>a[0]);
-    if(rep.length&&!confirm(`Com 2 ou mais domingos no mesmo mês: ${[...new Set(rep)].join(', ')}. Autorizar?`))return;
+    if(rep.length&&!await confirma(`Com 2 ou mais domingos no mesmo mês: ${[...new Set(rep)].join(', ')}. Autorizar?`))return;
     escala.aprovada=true;await salvar();tela();aviso('Escala aprovada!');
   },
-  async apagar(){if(confirm('Apagar a escala deste trimestre?')){await deleteDoc(doc(db,'escalas',tri));await carregar()}},
+  async apagar(){if(await confirma('Apagar a escala deste trimestre?')){await deleteDoc(doc(db,'escalas',tri));await carregar()}},
   png(){exportar('png')}, jpeg(){exportar('jpeg')},
   async classe(){
     const nome=$('#nc').value.trim(); if(!nome)return;
     await setDoc(doc(db,'config','classes'),{lista:[...classes,{id:'c'+Date.now(),nome}]});await carregar();
   },
   async delclasse(id){
-    if(!confirm('Apagar esta classe? Ela também sai das escalas antigas na tela.'))return;
+    if(!await confirma('Apagar esta classe? Ela também sai das escalas antigas na tela.'))return;
     await setDoc(doc(db,'config','classes'),{lista:classes.filter(c=>c.id!==id)});await carregar();
   },
   async novo(){
     const nome=$('#n').value.trim(), login=$('#nl').value.trim().toLowerCase(), senha=$('#ns').value, classeId=$('#ncl').value;
-    if(!nome||!/^[a-z0-9._-]+$/.test(login)||!/^\d{6}$/.test(senha)||!classeId) return aviso('Preencha tudo. Usuário sem espaços ou acentos; senha com 6 números.');
+    if(!nome||!/^[a-z0-9._-]+$/.test(login)||!/^\d{6}$/.test(senha)||(!classeId&&($('#np')?.value||'prof')==='prof')) return aviso('Preencha tudo. Usuário sem espaços ou acentos; senha com 6 números.');
     try{
       const {user}=await createUserWithEmailAndPassword(auth2,email(login),senha);
-      await setDoc(doc(db,'users',user.uid),{nome,login,classeId,papel:'prof',ativo:true});
+      await setDoc(doc(db,'users',user.uid),{nome,login,classeId,papel:$('#np')?.value||'prof',ativo:true});
       await signOut(auth2);await carregar();aviso('Cadastrado!');
     }catch(e){aviso(e.code==='auth/email-already-in-use'?'Esse usuário já existe.':'Não foi possível cadastrar.')}
   },
@@ -207,7 +215,7 @@ const acoes={
     await carregar();aviso('Nome alterado.');
   },
   async deluser(id){
-    if(!confirm('Apagar esta pessoa?'))return;
+    if(!await confirma('Apagar esta pessoa?'))return;
     await deleteDoc(doc(db,'users',id));
     await Promise.all((await all(query(collection(db,'disp'),where('uid','==',id)))).map(d=>deleteDoc(doc(db,'disp',d.id))));
     await carregar();
@@ -215,6 +223,8 @@ const acoes={
 };
 
 app.onclick=async e=>{
+  const x=e.target.closest('[data-x]');
+  if(x){x.disabled=true;try{await app.onclickExtra?.(x)}catch(err){console.error(err);aviso('Não deu certo. Verifique a internet e as regras.')}x.disabled=false;return}
   const b=e.target.closest('[data-a]'); if(!b||b.disabled)return;
   b.disabled=true;
   try{await acoes[b.dataset.a](b.dataset.v)}catch(err){console.error(err);aviso('Não deu certo. Verifique a internet e tente de novo.')}
@@ -223,12 +233,17 @@ app.onclick=async e=>{
 app.onchange=async e=>{
   const s=e.target;
   try{
+    if(app.onchangeExtra) return await app.onchangeExtra(s);
     if(s.id==='tri'){tri=s.value;await carregar()}
     else if(s.dataset.slot){
       const k=s.dataset.slot,[d,c]=k.split('|'),u=users.find(u=>u.id===s.value);
-      if(u&&noMes(u.id,d,c)&&!confirm(u.nome+' já está escalado neste mês. Autorizar?'))return tela();
+      if(u&&noMes(u.id,d,c)&&!await confirma(u.nome+' já está escalado neste mês. Autorizar?'))return tela();
       if(u) escala.slots[k]={uid:u.id,nome:u.nome}; else delete escala.slots[k];
       escala.aprovada=false;const y=scrollY;await salvar();tela();scrollTo(0,y);
+    }else if(s.dataset.papel){
+      const {id,...u}=users.find(u=>u.id===s.dataset.papel);
+      if(await confirma('Mudar o perfil de '+u.nome+'?')) await setDoc(doc(db,'users',id),{...u,papel:s.value});
+      await carregar();
     }else if(s.dataset.user){
       const {id,...u}=users.find(u=>u.id===s.dataset.user);
       await setDoc(doc(db,'users',id),{...u,classeId:s.value});await carregar();aviso('Classe alterada.');

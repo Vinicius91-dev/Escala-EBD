@@ -1,3 +1,4 @@
+// Dados do projeto Firebase
 export const firebaseConfig = {
   apiKey: "AIzaSyB52Fy9WBi7GTdaYf16K0YnCkHVXKtTRtw",
   authDomain: "escala-ebd-5d62a.firebaseapp.com",

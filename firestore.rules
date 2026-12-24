@@ -3,11 +3,33 @@ service cloud.firestore {
   match /databases/{db}/documents {
     function eu() { return get(/databases/$(db)/documents/users/$(request.auth.uid)).data; }
     function ativo() { return request.auth != null && eu().ativo == true; }
-    function admin() { return ativo() && eu().papel == 'admin'; }
+    function admin() { return ativo() && eu().papel in ['admin','dono']; }
+    function dono() { return ativo() && eu().papel == 'dono'; }
 
     match /users/{id} {
       allow read: if request.auth != null && (request.auth.uid == id || admin());
+      allow create: if dono() || (admin() && request.resource.data.papel == 'prof');
+      allow update: if dono() || (admin() && resource.data.papel == 'prof' && request.resource.data.papel == 'prof');
+      allow delete: if (dono() && request.auth.uid != id) || (admin() && resource.data.papel == 'prof');
+    }
+    match /conteudos/{id} {
+      allow read: if admin() || (ativo() && resource.data.mes in get(/databases/$(db)/documents/config/visivel).data.meses);
       allow write: if admin();
+    }
+    match /produtos/{id} {
+      allow read: if true;
+      allow write: if admin();
+    }
+    match /pedidos/{id} {
+      function prod() { return get(/databases/$(db)/documents/produtos/$(request.resource.data.produtoId)).data; }
+      allow get: if true;
+      allow list, update, delete: if admin();
+      allow create: if request.resource.data.keys().hasOnly(['produtoId','produto','periodo','preco','nome','contato','status','criado'])
+        && request.resource.data.status == 'Novo'
+        && request.resource.data.nome is string && request.resource.data.nome.size() <= 60
+        && request.resource.data.contato is string && request.resource.data.contato.size() <= 60
+        && prod().ativo == true && request.resource.data.produto == prod().titulo
+        && request.resource.data.preco == prod().preco && request.resource.data.periodo == prod().periodo;
     }
     match /config/{id} {
       allow read: if ativo();
