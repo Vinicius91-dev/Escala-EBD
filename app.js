@@ -5,9 +5,16 @@ import {firebaseConfig} from "./config.js";
 
 import {$,esc,ico,aviso,confirma} from "./ui.js";
 import {extra} from "./extras.js";
+import {mais} from "./mais.js";
+let anterior='home';
 const app=$('#app');
 const isAdm=()=>['admin','dono'].includes(eu.papel), dono=()=>eu.papel==='dono';
-const voltar=`<div class="row"><button data-a="aba" data-v="home">${ico('home')}Início</button></div>`;
+const voltar=`<div class="row"><button data-a="aba" data-v="back">${ico('arrow_back')}Voltar</button><button data-a="aba" data-v="home">${ico('home')}Início</button></div>`;
+function menu(){
+  const n=$('#nav'); n.hidden=false;
+  n.innerHTML=[['home','home','Início'],['disp','calendar_month','Escala'],['cont','menu_book','Material'],['avisos','campaign','Avisos'],['config','settings','Ajustes']]
+  .map(([k,i,t])=>`<button data-a="aba" data-v="${k}" class="${aba===k||(k==='disp'&&aba==='escala')?'on':''}">${ico(i)}${t}</button>`).join('');
+}
 if(firebaseConfig.apiKey==='COLE_AQUI'){app.textContent='Falta configurar o Firebase no arquivo config.js (veja o README).';throw 0}
 
 const fb=initializeApp(firebaseConfig), auth=getAuth(fb), db=getFirestore(fb);
@@ -36,7 +43,7 @@ let eu, tri=chave(atual+1), aba='disp', classes=[], users=[], disps=[], escala, 
 
 onAuthStateChanged(auth,async u=>{
   $('#sair').hidden=!u;
-  if(!u) return login();
+  if(!u){$('#nav').hidden=true;app.onclickExtra=app.onchangeExtra=null;return login()}
   try{
     eu=await get('users',u.uid);
     if(!eu?.ativo) throw 0;
@@ -69,15 +76,17 @@ function seletor(){
 }
 
 function tela(){
-  app.onclickExtra=app.onchangeExtra=null;
+  app.onclickExtra=app.onchangeExtra=null; menu();
   if(aba==='home'){
-    const itens=isAdm()?[['disp','calendar_month','Calendário'],['escala','grid_view','Escala'],['users','group','Cadastros'],['cont','menu_book','Conteúdos'],['per','date_range','Períodos'],['prod','inventory_2','Produtos'],['ped','receipt_long','Pedidos']]:[['disp','event_available','Meus domingos'],['cont','menu_book','Conteúdos']];
+    const comum=[['disp','calendar_month','Escala'],['cont','menu_book','Material'],['avisos','campaign','Avisos'],['config','settings','Ajustes']];
+    const itens=isAdm()?[...comum,['users','group','Usuários'],['per','date_range','Períodos'],['prod','inventory_2','Produtos'],['ped','receipt_long','Pedidos']]:comum;
     app.innerHTML=`<h2>Olá, ${esc(eu.nome)}</h2><div class="menu">${itens.map(([k,i,n])=>`<button data-a="aba" data-v="${k}">${ico(i)}${n}</button>`).join('')}<a class="btn" href="loja.html">${ico('storefront')}Loja</a></div>`;
     return;
   }
   if(['cont','per','prod','ped'].includes(aba)) return extra({db,app,adm:isAdm(),volta:voltar},aba).catch(e=>{console.error(e);app.innerHTML=voltar+'<p>Não foi possível abrir. Confira se as novas regras foram publicadas.</p>'});
+  if(['avisos','config'].includes(aba)) return mais({db,app,auth,eu,adm:isAdm(),volta:voltar},aba).catch(e=>{console.error(e);app.innerHTML=voltar+'<p>Não foi possível abrir. Confira se as novas regras foram publicadas.</p>'});
   if(!isAdm()) return professor();
-  app.innerHTML=voltar+(aba==='users'?cadastros():seletor()+(aba==='disp'?calendario():grade()));
+  app.innerHTML=voltar+(aba==='users'?cadastros():`<div class="row">${[['disp','Disponibilidade'],['escala','Escala montada']].map(([k,t])=>`<button data-a="aba" data-v="${k}" class="${aba===k?'on':''}">${t}</button>`).join('')}</div>`+seletor()+(aba==='disp'?calendario():grade()));
 }
 
 function professor(){
@@ -167,7 +176,7 @@ const acoes={
     try{await signInWithEmailAndPassword(auth,email($('#l').value),$('#s').value)}
     catch(e){$('#erro').textContent='Não entrou. Código: '+e.code+' (usuário enviado: '+email($('#l').value)+')'}
   },
-  aba(v){aba=v;tela()},
+  aba(v){if(v==='back')v=anterior===aba?'home':anterior;anterior=aba;aba=v;tela()},
   dia(d){
     if(minhas.has(d)) minhas.delete(d);
     else{
@@ -222,7 +231,7 @@ const acoes={
   }
 };
 
-app.onclick=async e=>{
+document.onclick=async e=>{
   const x=e.target.closest('[data-x]');
   if(x){x.disabled=true;try{await app.onclickExtra?.(x)}catch(err){console.error(err);aviso('Não deu certo. Verifique a internet e as regras.')}x.disabled=false;return}
   const b=e.target.closest('[data-a]'); if(!b||b.disabled)return;

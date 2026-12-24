@@ -22,8 +22,8 @@ export async function extra(ctx,v){
 function desenha(v){
   const d=edit||{};
   let h='';
-  if(v==='cont') h=(adm?`<div class="card"><h2>${edit?'Editar':'Novo'} conteúdo</h2>${campo('ct','Título',d.titulo)}${campo('cl','Link (https://)',d.link)}${campo('cm','Mês',d.mes,'month')}<button class="p" data-x="salvaC">Salvar</button></div>`:'')+
-    (dados.map(c=>`<div class="card"><b>${esc(c.titulo)}</b><small>${c.mes.split('-').reverse().join('/')}</small><div class="row">${link(c.link,ico('menu_book')+'Abrir')}${adm?`<button data-x="editar" data-v="${c.id}">Editar</button><button class="x" data-x="apagaC" data-v="${c.id}">Apagar</button>`:''}</div></div>`).join('')||'<p>Nenhum conteúdo liberado.</p>');
+  if(v==='cont') h=(adm?`<div class="card"><h2>${edit?'Editar':'Novo'} material</h2>${campo('ct','Título',d.titulo)}${campo('cl','Link (https://)',d.link)}${campo('cm','Mês',d.mes,'month')}<button class="p" data-x="salvaC">Salvar</button></div>`:'')+
+    (dados.map(c=>`<div class="card"><b>${esc(c.titulo)}</b><small>${c.mes.split('-').reverse().join('/')}</small><div class="row">${link(c.link,ico('menu_book')+'Abrir')}${adm?`<button data-x="editar" data-v="${c.id}">Editar</button><button class="x" data-x="apagaC" data-v="${c.id}">Apagar</button>`:''}</div></div>`).join('')||'<p>Nenhum material liberado.</p>');
   if(v==='per'){
     const atalhos=[...[0,1,2,3].map(i=>[`${i+1}º trimestre`,i*3,3]),['1º semestre',0,6],['2º semestre',6,6],['Ano todo',0,12],['Limpar',0,0]];
     h=`<div class="card"><h2>Meses visíveis aos professores</h2>${campo('ano','Ano',ano,'number')}<div class="row">${atalhos.map(([n,i,q])=>`<button data-x="atalho" data-v="${i},${q}">${n}</button>`).join('')}</div>

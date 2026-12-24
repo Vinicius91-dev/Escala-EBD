@@ -8,9 +8,15 @@ service cloud.firestore {
 
     match /users/{id} {
       allow read: if request.auth != null && (request.auth.uid == id || admin());
+      allow update: if ativo() && request.auth.uid == id
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome','sobrenome']);
       allow create: if dono() || (admin() && request.resource.data.papel == 'prof');
       allow update: if dono() || (admin() && resource.data.papel == 'prof' && request.resource.data.papel == 'prof');
       allow delete: if (dono() && request.auth.uid != id) || (admin() && resource.data.papel == 'prof');
+    }
+    match /avisos/{id} {
+      allow read: if admin() || (ativo() && resource.data.estado == 'publicado' && resource.data.para in ['todos','prof']);
+      allow write: if admin();
     }
     match /conteudos/{id} {
       allow read: if admin() || (ativo() && resource.data.mes in get(/databases/$(db)/documents/config/visivel).data.meses);
