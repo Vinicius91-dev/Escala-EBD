@@ -45,7 +45,7 @@ $('#sair').onclick=()=>signOut(auth);
 
 function login(){
   app.innerHTML=`<div class="col card"><label>Usuário<input id="l" autocapitalize="none" autocomplete="username"></label>
-  <label>Senha (6 números)<input id="s" type="password" inputmode="numeric" autocomplete="current-password"></label>
+  <label>Senha<input id="s" type="password" autocomplete="current-password"></label>
   <button class="p" data-a="entrar">Entrar</button></div>`;
 }
 
@@ -116,7 +116,9 @@ function cadastros(){
   <div class="row"><input id="nc" placeholder="Nome da classe"><button data-a="classe">Adicionar classe</button></div></div>
   <div class="card col"><h2>Cadastrar pessoa</h2><input id="n" placeholder="Nome"><input id="nl" placeholder="Usuário (ex: maria)" autocapitalize="none"><input id="ns" inputmode="numeric" placeholder="Senha com 6 números">
   <select id="ncl">${classes.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</select><button class="p" data-a="novo">Cadastrar</button></div>
-  ${users.map(u=>`<div class="card"><b>${esc(u.nome)}</b> (${esc(u.login)})${u.papel==='admin'?' – administrador':`<label>Classe<select data-user="${u.id}">${classes.map(c=>`<option value="${c.id}" ${u.classeId===c.id?'selected':''}>${esc(c.nome)}</option>`).join('')}</select></label><button class="x" data-a="deluser" data-v="${u.id}">Apagar</button>`}</div>`).join('')}`;
+  ${users.map(u=>`<div class="card"><b>${esc(u.nome)}</b> (${esc(u.login)})${u.papel==='admin'?' – administrador':''}
+  <label>Classe<select data-user="${u.id}"><option value="">— sem classe —</option>${classes.map(c=>`<option value="${c.id}" ${u.classeId===c.id?'selected':''}>${esc(c.nome)}</option>`).join('')}</select></label>
+  <div class="row"><button data-a="editar" data-v="${u.id}">Editar nome</button>${u.id===eu.uid?'':`<button class="x" data-a="deluser" data-v="${u.id}">Apagar</button>`}</div></div>`).join('')}`;
 }
 
 const salvar=()=>setDoc(doc(db,'escalas',tri),escala);
@@ -196,6 +198,13 @@ const acoes={
       await setDoc(doc(db,'users',user.uid),{nome,login,classeId,papel:'prof',ativo:true});
       await signOut(auth2);await carregar();aviso('Cadastrado!');
     }catch(e){aviso(e.code==='auth/email-already-in-use'?'Esse usuário já existe.':'Não foi possível cadastrar.')}
+  },
+  async editar(uid){
+    const {id,...u}=users.find(x=>x.id===uid);
+    const nome=prompt('Novo nome:',u.nome)?.trim(); if(!nome)return;
+    await setDoc(doc(db,'users',id),{...u,nome});
+    if(id===eu.uid) eu.nome=nome;
+    await carregar();aviso('Nome alterado.');
   },
   async deluser(id){
     if(!confirm('Apagar esta pessoa?'))return;
