@@ -11,7 +11,7 @@ if(firebaseConfig.apiKey==='COLE_AQUI'){app.textContent='Falta configurar o Fire
 const fb=initializeApp(firebaseConfig), auth=getAuth(fb), db=getFirestore(fb);
 // segunda instância: o admin cadastra pessoas sem sair da própria conta
 const auth2=getAuth(initializeApp(firebaseConfig,'cadastro'));
-const email=l=>l.trim().toLowerCase()+'@escola.app';
+const email=l=>{l=l.trim().toLowerCase();return l.includes('@')?l:l+'@escola.app'};
 const get=async(c,id)=>(await getDoc(doc(db,c,id))).data();
 const all=async q=>(await getDocs(q)).docs.map(d=>({id:d.id,...d.data()}));
 
@@ -46,7 +46,7 @@ $('#sair').onclick=()=>signOut(auth);
 function login(){
   app.innerHTML=`<div class="col card"><label>Usuário<input id="l" autocapitalize="none" autocomplete="username"></label>
   <label>Senha<input id="s" type="password" autocomplete="current-password"></label>
-  <button class="p" data-a="entrar">Entrar</button></div>`;
+  <button class="p" data-a="entrar">Entrar</button><p id="erro" role="alert"></p></div>`;
 }
 
 async function carregar(){
@@ -157,7 +157,7 @@ function exportar(tipo){
 const acoes={
   async entrar(){
     try{await signInWithEmailAndPassword(auth,email($('#l').value),$('#s').value)}
-    catch{aviso('Usuário ou senha incorretos.')}
+    catch(e){$('#erro').textContent='Não entrou. Código: '+e.code+' (usuário enviado: '+email($('#l').value)+')'}
   },
   aba(v){aba=v;tela()},
   dia(d){
